@@ -37,6 +37,7 @@ export interface RoomOptions {
   show_periods?: boolean;
   show_priorities?: boolean;
   show_hand_change?: boolean;
+  show_thermostats?: boolean;
   show_editor?: boolean;
   show_battery?: boolean;
   compact?: boolean;
@@ -66,6 +67,7 @@ const ROOM_DEFAULTS: RoomOptions = {
   show_periods: true,
   show_priorities: true,
   show_hand_change: true,
+  show_thermostats: true,
   show_editor: true,
   show_battery: true,
   compact: false,

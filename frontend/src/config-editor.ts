@@ -17,6 +17,10 @@ const LABELS: Record<string, { de: string; en: string }> = {
     de: "Verhalten bei Änderung am Thermostat anzeigen",
     en: "Show behaviour for changes on the thermostat",
   },
+  show_thermostats: {
+    de: "Thermostate anzeigen (einzelne ausnehmen)",
+    en: "Show thermostats (exclude single ones)",
+  },
   show_battery: { de: "Batteriesymbol anzeigen", en: "Show battery indicator" },
   title: { de: "Titel", en: "Title" },
   show_override: { de: "Globalen Override anzeigen", en: "Show global override" },
@@ -51,6 +55,7 @@ const ROOM_SCHEMA = [
       { name: "show_periods", selector: { boolean: {} } },
       { name: "show_priorities", selector: { boolean: {} } },
       { name: "show_hand_change", selector: { boolean: {} } },
+      { name: "show_thermostats", selector: { boolean: {} } },
       { name: "show_battery", selector: { boolean: {} } },
     ],
   },
@@ -63,6 +68,7 @@ const ROOM_OPTIONS = [
   { name: "show_periods", selector: { boolean: {} } },
   { name: "show_priorities", selector: { boolean: {} } },
   { name: "show_hand_change", selector: { boolean: {} } },
+  { name: "show_thermostats", selector: { boolean: {} } },
   { name: "show_battery", selector: { boolean: {} } },
   { name: "show_editor", selector: { boolean: {} } },
   { name: "compact", selector: { boolean: {} } },
@@ -165,6 +171,7 @@ export class BestThermostatCardEditor extends BaseEditor {
     show_periods: true,
     show_priorities: true,
     show_hand_change: true,
+    show_thermostats: true,
     show_battery: true,
   };
 }
@@ -189,6 +196,7 @@ export class BestThermostatOverviewEditor extends BaseEditor {
       show_periods: true,
       show_priorities: true,
       show_hand_change: true,
+      show_thermostats: true,
       show_battery: true,
       show_editor: true,
       compact: false,

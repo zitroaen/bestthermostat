@@ -52,6 +52,7 @@ from homeassistant.util import dt as dt_util, slugify
 from .calibration import Calibrator
 from .const import (
     CONF_CALIBRATION,
+    CONF_EXCLUDED_TRVS,
     CONF_FROST_TEMPERATURE,
     CONF_HAND_CHANGE,
     CONF_SYNC_TRVS,
@@ -238,6 +239,8 @@ class RoomController:
         )
         self.hand_change: str = options.get(CONF_HAND_CHANGE, DEFAULT_HAND_CHANGE)
         self.sync_trvs: bool = options.get(CONF_SYNC_TRVS, DEFAULT_SYNC_TRVS)
+        excluded = options.get(CONF_EXCLUDED_TRVS) or []
+        self.excluded_trvs: list[str] = [t for t in self.trvs if t in excluded]
         self.state = state_from_dict(
             hub.rooms_data.get(entry.entry_id), text(hass, "default_schedule"), hub.schedules
         )
@@ -245,8 +248,9 @@ class RoomController:
             hub.ensure_visible(sched, self.entry_id)
         if self.sync_trvs:
             self.state.trv_deviations.clear()
-        else:  # drop deviations of thermostats that were removed from the room
-            for entity_id in set(self.state.trv_deviations) - set(self.trvs):
+        else:  # drop deviations of thermostats that were removed or excluded
+            keep = set(self.trvs) - set(self.excluded_trvs)
+            for entity_id in set(self.state.trv_deviations) - keep:
                 del self.state.trv_deviations[entity_id]
         self._unsubs: list[Callable[[], None]] = []
         self._timer: Callable[[], None] | None = None
@@ -309,6 +313,26 @@ class RoomController:
         entry = er.async_get(self.hass).async_get(trv)
         return entry.device_id if entry else None
 
+    def _trv_name(self, trv: str) -> str:
+        """Name of the TRV's device (fallback: of the entity)."""
+        device_id = self._trv_device_id(trv)
+        device = dr.async_get(self.hass).async_get(device_id) if device_id else None
+        if device and (name := device.name_by_user or device.name):
+            return name
+        state = self.hass.states.get(trv)
+        return state.name if state else trv
+
+    def thermostats(self) -> list[dict[str, Any]]:
+        """All TRVs of the room and whether they are excluded (for the API)."""
+        return [
+            {
+                "entity_id": trv,
+                "name": self._trv_name(trv),
+                "excluded": trv in self.excluded_trvs,
+            }
+            for trv in self.trvs
+        ]
+
     def _battery_entities(self) -> dict[str, list[str]]:
         """Battery entities (sensor %, binary_sensor low) on each TRV's device."""
         ent_reg = er.async_get(self.hass)
@@ -345,19 +369,11 @@ class RoomController:
                     low = state.state == "on"
             if level is not None and low is None:
                 low = level <= BATTERY_LOW
-            device_id = self._trv_device_id(trv)
-            device = dr.async_get(self.hass).async_get(device_id) if device_id else None
-            trv_state = self.hass.states.get(trv)
-            name = (
-                (device.name_by_user or device.name)
-                if device and (device.name_by_user or device.name)
-                else (trv_state.name if trv_state else trv)
-            )
             result.append(
                 {
                     "entity_id": trv,
-                    "device_id": device_id,
-                    "name": name,
+                    "device_id": self._trv_device_id(trv),
+                    "name": self._trv_name(trv),
                     "level": level,
                     "low": low,
                 }
@@ -552,16 +568,21 @@ class RoomController:
         """Return the states of all available TRVs."""
         return [s for e in self.trvs if _available(s := self.hass.states.get(e))]  # type: ignore[misc]
 
+    def _room_states(self) -> list[State]:
+        """Available TRVs that represent the room (excluded ones only if there is no other)."""
+        states = self.trv_states()
+        return [s for s in states if s.entity_id not in self.excluded_trvs] or states
+
     def offset(self, entity_id: str) -> float:
         """Calibration the room applies itself (TRVs without a calibration entity)."""
         return self.calibrator.compensated.get(entity_id, 0.0)
 
     @property
     def current_temperature(self) -> float | None:
-        """Average current temperature of the available TRVs (corrected by their offset)."""
+        """Average current temperature of the room's TRVs (corrected by their offset)."""
         temps = [
             t + self.offset(s.entity_id)
-            for s in self.trv_states()
+            for s in self._room_states()
             if (t := _float(s.attributes.get(ATTR_CURRENT_TEMPERATURE))) is not None
         ]
         return round(sum(temps) / len(temps), 1) if temps else None
@@ -569,7 +590,7 @@ class RoomController:
     @property
     def hvac_action(self) -> HVACAction | None:
         """Heating if at least one TRV heats."""
-        actions = [s.attributes.get(ATTR_HVAC_ACTION) for s in self.trv_states()]
+        actions = [s.attributes.get(ATTR_HVAC_ACTION) for s in self._room_states()]
         if HVACAction.HEATING in actions:
             return HVACAction.HEATING
         if self.mode == MODE_OFF and not self.override_active:
@@ -580,8 +601,8 @@ class RoomController:
 
     def limits(self) -> tuple[float, float]:
         """Return the intersection of the TRV min/max temperatures."""
-        mins = [_float(s.attributes.get(ATTR_MIN_TEMP)) for s in self.trv_states()]
-        maxs = [_float(s.attributes.get(ATTR_MAX_TEMP)) for s in self.trv_states()]
+        mins = [_float(s.attributes.get(ATTR_MIN_TEMP)) for s in self._room_states()]
+        maxs = [_float(s.attributes.get(ATTR_MAX_TEMP)) for s in self._room_states()]
         low = max([m for m in mins if m is not None], default=5.0)
         high = min([m for m in maxs if m is not None], default=30.0)
         if low > high:
@@ -668,7 +689,7 @@ class RoomController:
                 self.name,
                 entity_id,
                 _float(self.hass.states.get(entity_id).attributes.get(ATTR_TEMPERATURE)),  # type: ignore[union-attr]
-                target.temperature,
+                mismatch[entity_id][1],
             )
         for entity_id in self._not_following - lagging:
             _LOGGER.info("%s: %s follows its set-point again", self.name, entity_id)
@@ -712,6 +733,8 @@ class RoomController:
     def _want(self, state: State, target: Target) -> float:
         """Set-point a thermostat should have (its own deviation, unless overridden).
 
+        An excluded TRV stays at frost protection, also during the global override.
+
         Room values are corrected by the TRV's offset: a TRV that measures 1.5 K too
         warm (offset -1.5) gets 1.5 K more.
         """
@@ -720,6 +743,8 @@ class RoomController:
         value = target.temperature
         if deviation is not None and target.source != SOURCE_OVERRIDE:
             value = deviation.temperature
+        if state.entity_id in self.excluded_trvs:
+            value = self.frost_temperature
         return self._for_trv(state, value - self.offset(state.entity_id))
 
     def deviations_list(self) -> list[dict[str, Any]]:
@@ -814,14 +839,18 @@ class RoomController:
 
         On most TRVs "auto" runs the device's own weekly schedule, which would fight
         with ours, so the thermostat is switched back to its previous mode.
+        An excluded TRV is only switched back; it does not control the room.
         """
-        _LOGGER.info(
-            "%s: %s switched to auto, room follows its schedule again", self.name, entity_id
-        )
-        if self.state.mode != MODE_AUTO or self.active_period or self.hand_active:
-            self.set_mode(MODE_AUTO)  # also ends a running period and a hand change
-        self._clear_deviations()
-        self.hub.save()
+        if entity_id in self.excluded_trvs:
+            _LOGGER.info("%s: excluded %s switched to auto, restoring", self.name, entity_id)
+        else:
+            _LOGGER.info(
+                "%s: %s switched to auto, room follows its schedule again", self.name, entity_id
+            )
+            if self.state.mode != MODE_AUTO or self.active_period or self.hand_active:
+                self.set_mode(MODE_AUTO)  # also ends a running period and a hand change
+            self._clear_deviations()
+            self.hub.save()
         context = Context()
         target = self.target()
         if (state := self.hass.states.get(entity_id)) and target.temperature is not None:
@@ -850,6 +879,10 @@ class RoomController:
         self._settle[entity_id] = async_call_later(self.hass, SETTLE_SECONDS, _recheck)
 
     def _handle_hand_change(self, entity_id: str, temperature: float) -> None:
+        if entity_id in self.excluded_trvs:
+            _LOGGER.info("%s: excluded %s changed by hand, restoring", self.name, entity_id)
+            self.apply()
+            return
         if self.override_active:
             _LOGGER.info("%s: %s changed during global override, restoring", self.name, entity_id)
             self.apply()
@@ -1046,6 +1079,22 @@ class RoomController:
         self.options = {**self.entry.options, CONF_HAND_CHANGE: value}
         self.hass.config_entries.async_update_entry(self.entry, options=self.options)
         self.notify()
+
+    @callback
+    def set_excluded(self, entity_id: str, excluded: bool) -> None:
+        """Exclude a TRV (it stays at frost protection) or use it again (stored, no reload)."""
+        if entity_id not in self.trvs:
+            raise HomeAssistantError(f"{self.name}: unknown thermostat {entity_id!r}")
+        if excluded == (entity_id in self.excluded_trvs):
+            return
+        chosen = (
+            {*self.excluded_trvs, entity_id} if excluded else {*self.excluded_trvs} - {entity_id}
+        )
+        self.excluded_trvs = [t for t in self.trvs if t in chosen]
+        self.state.trv_deviations.pop(entity_id, None)
+        self.options = {**self.entry.options, CONF_EXCLUDED_TRVS: self.excluded_trvs}
+        self.hass.config_entries.async_update_entry(self.entry, options=self.options)
+        self._changed()
 
     # ------------------------------------------------------------ schedules
 
@@ -1406,6 +1455,7 @@ class RoomController:
             "name": self.name,
             "climate_entity_id": self.climate_entity_id,
             "trvs": self.trvs,
+            "thermostats": self.thermostats(),
             "mode": self.mode,
             "base_mode": self.state.mode,
             "manual_temperature": self.effective().manual_temperature,

@@ -62,7 +62,8 @@ behaviour automatically:
 4. Room: off → frost protection, heat → manual temperature, otherwise the slot of the
    effective schedule (variables resolved)
 
-The result is clamped per TRV to its min/max/step. Every change (timer, variable,
+An excluded TRV (`excluded_trvs` in the entry options) gets the frost temperature instead
+of the result (`RoomController._want`). The result is clamped per TRV to its min/max/step. Every change (timer, variable,
 override, mode, schedule, period, TRV becoming available) recomputes the target and sends
 it to the TRVs that deviate.
 
@@ -110,6 +111,7 @@ All commands are `bestthermostat/<name>` (see `websocket.py`):
 | `state` | One snapshot |
 | `room/mode`, `room/temperature` | Mode / temperature of a room |
 | `room/hand_change` | Behaviour on changes made on a thermostat (stored in the entry options, no reload) |
+| `room/exclude` | Exclude a thermostat (`trv`, `excluded`) or use it again (stored in the entry options, no reload) |
 | `schedule/create`, `rename`, `delete`, `save`, `activate`, `copy_to_rooms` | Schedules |
 | `variable/create`, `update`, `delete` | Global variables |
 | `override/set` | Global override |

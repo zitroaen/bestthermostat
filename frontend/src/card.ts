@@ -47,12 +47,16 @@ export interface CardConfig {
   show_priorities?: boolean;
   /** Row to choose how a change made on a thermostat is handled. */
   show_hand_change?: boolean;
+  /** Row to exclude single thermostats (only with several thermostats). */
+  show_thermostats?: boolean;
   show_battery?: boolean;
   /** Used inside the overview card: no card frame, optional header. */
   embedded?: boolean;
   show_header?: boolean;
   show_floor?: boolean;
 }
+
+type Section = "schedule" | "periods" | "prio" | "battery" | "thermostats";
 
 export class BestThermostatCard extends LitElement {
   static properties = {
@@ -79,7 +83,7 @@ export class BestThermostatCard extends LitElement {
   _planning = false;
   _editPeriod?: PeriodData;
   _allPeriods = false;
-  _section?: "schedule" | "periods" | "prio" | "battery";
+  _section?: Section;
   _batOpen = false;
   _swipe?: { moved: boolean };
   private _planner?: BtPeriodDialog;
@@ -110,6 +114,7 @@ export class BestThermostatCard extends LitElement {
       show_periods: true,
       show_priorities: true,
       show_hand_change: true,
+      show_thermostats: true,
       show_battery: true,
       show_header: true,
       ...config,
@@ -311,7 +316,7 @@ export class BestThermostatCard extends LitElement {
     this._planning = true;
   }
 
-  private _toggle(section: "schedule" | "periods" | "prio" | "battery") {
+  private _toggle(section: Section) {
     this._section = this._section === section ? undefined : section;
   }
 
@@ -501,7 +506,7 @@ export class BestThermostatCard extends LitElement {
     </div>`;
   }
 
-  private _row(icon: string, label: string, value: unknown, section?: "schedule" | "periods" | "prio" | "battery", onClick?: () => void) {
+  private _row(icon: string, label: string, value: unknown, section?: Section, onClick?: () => void) {
     const open = section !== undefined && this._section === section;
     const clickable = section !== undefined || onClick !== undefined;
     return html`<button class="row ${open ? "open" : ""}" ?disabled=${!clickable}
@@ -534,8 +539,33 @@ export class BestThermostatCard extends LitElement {
         ? html`${this._row("mdi:layers-triple-outline", t.prio_short, winner.name, "prio")}
           ${this._section === "prio" ? html`<div class="detail">${this._renderPriorities(prio)}</div>` : nothing}`
         : nothing}
+      ${c.show_thermostats ? this._renderThermostats(room) : nothing}
       ${c.show_hand_change && room.hand_change ? this._renderHandChange(room) : nothing}
     </div>`;
+  }
+
+  /** Single thermostats can be excluded, e.g. a radiator behind the Christmas tree. */
+  private _renderThermostats(room: RoomData) {
+    const list = room.thermostats ?? [];
+    const excluded = list.filter((x) => x.excluded).length;
+    if (list.length < 2 && !excluded) return nothing;
+    const t = strings(this.hass);
+    const value = excluded ? `${excluded} ${t.trv_excluded_n}` : t.trv_all_active;
+    return html`${this._row(excluded ? "mdi:radiator-off" : "mdi:radiator", t.trvs, value, "thermostats")}
+      ${this._section === "thermostats"
+        ? html`<div class="detail">
+            ${list.map(
+              (x) => html`<button class="trv ${x.excluded ? "off" : ""}" role="switch" aria-checked=${!x.excluded}
+                @click=${() => this._call("room/exclude", { entry_id: room.entry_id, trv: x.entity_id, excluded: !x.excluded })}>
+                <ha-icon icon=${x.excluded ? "mdi:radiator-off" : "mdi:radiator"}></ha-icon>
+                <span class="grow">${x.name}</span>
+                <span class="muted">${x.excluded ? t.trv_excluded : t.trv_active}</span>
+                <span class="knob"></span>
+              </button>`,
+            )}
+            <div class="muted trv-hint">${t.trv_hint} (${fmtTemp(room.frost_temperature)})</div>
+          </div>`
+        : nothing}`;
   }
 
   /** How a set-point changed on a thermostat is handled (small segmented control). */
@@ -977,6 +1007,58 @@ export class BestThermostatCard extends LitElement {
       .low {
         color: var(--error-color, #db4437);
         font-weight: 500;
+      }
+      .trv {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 44px;
+        padding: 4px 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .trv .grow {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .trv ha-icon {
+        --mdc-icon-size: 20px;
+        color: var(--secondary-text-color);
+      }
+      .trv .knob {
+        flex: none;
+        box-sizing: border-box;
+        width: 36px;
+        height: 20px;
+        padding: 2px;
+        border-radius: 10px;
+        background: var(--primary-color);
+      }
+      .trv .knob::after {
+        content: "";
+        display: block;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+        transform: translateX(16px);
+        transition: transform 0.15s;
+      }
+      .trv.off .knob {
+        background: var(--disabled-text-color, #9e9e9e);
+      }
+      .trv.off .knob::after {
+        transform: none;
+      }
+      .trv-hint {
+        font-size: 12px;
+        padding: 4px 0 2px;
       }
       .bat-chip {
         display: inline-flex;

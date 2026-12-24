@@ -6,7 +6,7 @@ from typing import Final
 
 DOMAIN: Final = "bestthermostat"
 NAME: Final = "Best Thermostat"
-VERSION: Final = "0.12.0"
+VERSION: Final = "0.13.0"
 
 CONF_ENTRY_TYPE: Final = "entry_type"
 ENTRY_TYPE_GLOBAL: Final = "global"
@@ -20,6 +20,8 @@ CONF_SYNC_TRVS: Final = "sync_trvs"
 CONF_HIDE_TRVS: Final = "hide_trvs"
 CONF_CALIBRATION: Final = "calibration"
 """Room option: {TRV entity id: temperature offset in K} written to the device."""
+CONF_EXCLUDED_TRVS: Final = "excluded_trvs"
+"""Room option: TRVs that stay at frost protection whatever the room does."""
 CONF_SIMPLE_MODES: Final = "simple_modes"
 
 HAND_MANUAL: Final = "manual"

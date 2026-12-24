@@ -106,6 +106,18 @@ The behaviour is a room option, but it can also be switched at runtime (a `selec
 entity per room, a row in the room card). That change is written to the entry options
 without reloading the room (`RoomController.options` remembers what is applied).
 
+## Excluded thermostats
+
+- Single thermostats of a room can be excluded (room options or card), e.g. a radiator
+  behind the Christmas tree. "Off" means frost protection like everywhere else: the
+  set-point is the room's frost temperature, no hvac mode is written.
+- The exclusion wins over every layer, **including the global override**: whatever stands
+  in front of the radiator is still there when the override is switched on.
+- An excluded thermostat does not control the room (hand changes and "auto" on it are
+  undone) and does not count for the room's temperature, heating state and limits, unless
+  every thermostat of the room is excluded or unavailable.
+- It has no end date; it lasts until it is switched off again.
+
 ## Thermostats without a mode, thermostats that do not follow
 
 - A TRV in state `unknown` that reports a set-point is used like any other TRV

@@ -20,6 +20,7 @@ from .calibration import find_calibration_entity
 from .const import (
     CONF_CALIBRATION,
     CONF_ENTRY_TYPE,
+    CONF_EXCLUDED_TRVS,
     CONF_FROST_TEMPERATURE,
     CONF_HAND_CHANGE,
     CONF_HIDE_TRVS,
@@ -58,7 +59,12 @@ TEMP_SELECTOR = selector.NumberSelector(
 )
 
 
-def _room_schema(defaults: dict[str, Any], *, with_name: bool) -> vol.Schema:
+def _room_schema(
+    defaults: dict[str, Any],
+    *,
+    with_name: bool,
+    excludable: list[selector.SelectOptionDict] | None = None,
+) -> vol.Schema:
     fields: dict[Any, Any] = {}
     if with_name:
         fields[vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, ""))] = (
@@ -67,6 +73,17 @@ def _room_schema(defaults: dict[str, Any], *, with_name: bool) -> vol.Schema:
     fields[vol.Required(CONF_TRVS, default=defaults.get(CONF_TRVS, []))] = selector.EntitySelector(
         selector.EntitySelectorConfig(domain="climate", multiple=True)
     )
+    if excludable:
+        # A suggested value, not a default: an emptied field must stay empty.
+        known = {o["value"] for o in excludable}
+        current = [t for t in defaults.get(CONF_EXCLUDED_TRVS) or [] if t in known]
+        fields[vol.Optional(CONF_EXCLUDED_TRVS, description={"suggested_value": current})] = (
+            selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=excludable, multiple=True, mode=selector.SelectSelectorMode.LIST
+                )
+            )
+        )
     fields[
         vol.Required(
             CONF_FROST_TEMPERATURE,
@@ -118,6 +135,9 @@ def _validate_trvs(
 def _options(user_input: dict[str, Any]) -> dict[str, Any]:
     return {
         CONF_TRVS: list(user_input[CONF_TRVS]),
+        CONF_EXCLUDED_TRVS: [
+            t for t in user_input[CONF_TRVS] if t in (user_input.get(CONF_EXCLUDED_TRVS) or [])
+        ],
         CONF_FROST_TEMPERATURE: float(user_input[CONF_FROST_TEMPERATURE]),
         CONF_HAND_CHANGE: user_input[CONF_HAND_CHANGE],
         CONF_SYNC_TRVS: bool(user_input[CONF_SYNC_TRVS]),
@@ -202,9 +222,15 @@ class RoomOptionsFlow(OptionsFlow):
                 }
                 return await self.async_step_calibration()
         defaults = {**self.config_entry.options, **(user_input or {})}
+        excludable = [
+            selector.SelectOptionDict(
+                value=trv, label=state.name if (state := self.hass.states.get(trv)) else trv
+            )
+            for trv in self.config_entry.options.get(CONF_TRVS, [])
+        ]
         return self.async_show_form(
             step_id="init",
-            data_schema=_room_schema(defaults, with_name=False),
+            data_schema=_room_schema(defaults, with_name=False, excludable=excludable),
             errors=errors,
             description_placeholders=placeholders,
         )

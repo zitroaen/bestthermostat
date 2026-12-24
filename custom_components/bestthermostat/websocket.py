@@ -246,6 +246,15 @@ def async_register_websocket(hass: HomeAssistant) -> None:
         ),
         _handler(
             {
+                vol.Required("type"): t + "room/exclude",
+                entry: str,
+                vol.Required("trv"): str,
+                vol.Required("excluded"): bool,
+            },
+            _ok(lambda h, m: _room(h, m["entry_id"]).set_excluded(m["trv"], m["excluded"])),
+        ),
+        _handler(
+            {
                 vol.Required("type"): t + "room/temperature",
                 entry: str,
                 vol.Required("temperature"): vol.Coerce(float),

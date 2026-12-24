@@ -38,6 +38,7 @@
         "title": "Raumeinstellungen",
         "data": {
           "trvs": "Heizkörperthermostate",
+          "excluded_trvs": "Ausgenommene Thermostate (Heizkörper bleibt aus)",
           "frost_temperature": "Frostschutztemperatur (Modus Aus)",
           "hand_change": "Verhalten bei Änderungen von Hand im Auto-Modus",
           "sync_trvs": "Änderung an einem Thermostat auf die anderen übertragen",
@@ -45,6 +46,7 @@
         },
         "data_description": {
           "trvs": "Climate-Entitäten des Raums (ZHA / Zigbee2MQTT). Interne Zeitpläne der Geräte bitte deaktivieren.",
+          "excluded_trvs": "Diese Thermostate bleiben auf Frostschutztemperatur, egal was der Raum macht, z. B. solange der Christbaum vor der Heizung steht. Die übrigen Thermostate folgen weiter dem Raum.",
           "hand_change": "Gilt auch für Änderungen am Raumthermostat ('Ignorieren' wirkt dort wie 'Bis zum nächsten Slot').",
           "hide_trvs": "Blendet die einzelnen TRV-Entitäten in Dashboards und bei Sprachassistenten aus; das Raumthermostat ersetzt sie. Sie werden wieder eingeblendet, wenn der Raum gelöscht oder diese Option ausgeschaltet wird."
         },
