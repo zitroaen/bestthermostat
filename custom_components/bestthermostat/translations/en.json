@@ -38,6 +38,7 @@
         "title": "Room settings",
         "data": {
           "trvs": "Radiator thermostats",
+          "excluded_trvs": "Excluded thermostats (radiator stays off)",
           "frost_temperature": "Frost protection temperature (mode off)",
           "hand_change": "Behaviour on manual changes in auto mode",
           "sync_trvs": "Sync changes on one thermostat to the others",
@@ -45,6 +46,7 @@
         },
         "data_description": {
           "trvs": "Climate entities of the room (ZHA / Zigbee2MQTT). Disable internal schedules of the devices.",
+          "excluded_trvs": "These thermostats stay at the frost protection temperature whatever the room does, e.g. while the Christmas tree stands in front of the radiator. The other thermostats keep following the room.",
           "hand_change": "Also applies to changes on the room thermostat ('ignore' then acts like 'until next slot').",
           "hide_trvs": "Hides the individual TRV entities from dashboards and voice assistants; the room thermostat replaces them. They are shown again when the room is deleted or this option is turned off."
         },

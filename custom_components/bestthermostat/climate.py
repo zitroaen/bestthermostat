@@ -51,6 +51,7 @@ class RoomClimate(RoomEntity, ClimateEntity):
             "next_change",
             "next_temperature",
             "trvs",
+            "trvs_excluded",
             "trv_deviations",
             "trvs_not_following",
         }
@@ -134,6 +135,7 @@ class RoomClimate(RoomEntity, ClimateEntity):
             "next_change": nxt[0] if nxt else None,
             "next_temperature": nxt[1] if nxt else None,
             "trvs": controller.trvs,
+            "trvs_excluded": controller.excluded_trvs,
             "trv_deviations": controller.deviations_list(),
             "trvs_not_following": [t["entity_id"] for t in controller.not_following()],
         }

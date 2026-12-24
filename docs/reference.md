@@ -48,6 +48,8 @@ language of Home Assistant.
   With *Switch room to manual mode* the room becomes manual at its current target and
   only the changed thermostat keeps the new value. The priority view of the room card
   lists such deviations.
+- Excluded thermostats (only via *Configure* or in the card): these radiators stay off,
+  see [Excluding thermostats](#excluding-thermostats)
 - Hide the thermostats (on/off): hides the individual TRV entities from dashboards and
   voice assistants; the room thermostat replaces them. Entities you hid yourself are left
   untouched. They are shown again when the option is turned off, a TRV is removed from the
@@ -84,6 +86,22 @@ sensor in % or a "battery low" binary sensor on the same device). The room card 
 small battery indicator with the level(s) in the top right corner (red below 20 %); tap it
 to see every thermostat – each entry links to the device in Home Assistant. The overview
 marks rooms with a weak battery. Option `show_battery`.
+
+## Excluding thermostats
+
+In a room with several radiators, single ones can be switched off, e.g. while the
+Christmas tree stands in front of one: row *Thermostats* in the room card, or
+*Configure* on the room. An excluded thermostat
+
+- stays at the frost protection temperature of the room, whatever schedule, mode, period
+  or global override is active,
+- is set back when somebody changes it by hand, without affecting the room,
+- does not count for the temperature and heating state shown for the room (unless all
+  thermostats are excluded or the others are unavailable).
+
+The exclusion lasts until you switch it off; the thermostat then gets the current target
+of the room. The room thermostat lists excluded ones in the attribute `trvs_excluded`.
+The row is only shown for rooms with several thermostats. Option `show_thermostats`.
 
 ## Thermostats that do not follow
 
@@ -273,6 +291,7 @@ show_editor: true
 show_periods: true    # list active/planned periods and the "Plan period" button
 show_priorities: true   # row showing which priority layer is in control (expandable)
 show_hand_change: true  # row "On thermostat": Manual / Until next / Ignore
+show_thermostats: true  # row "Thermostats": exclude single ones
 show_battery: true      # battery indicator top right (found automatically, < 20 % in red)
 ```
 
@@ -293,6 +312,7 @@ room:                  # applies to all rooms – same options as the room card
   show_periods: true
   show_priorities: true
   show_hand_change: true
+  show_thermostats: true
   show_battery: true
   show_editor: true
   compact: false

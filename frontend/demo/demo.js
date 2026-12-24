@@ -77,6 +77,7 @@ function room(name, icon, floor, o = {}) {
     name,
     climate_entity_id: `climate.room${n}`,
     trvs: [`climate.trv${n}`],
+    thermostats: [{ entity_id: `climate.trv${n}`, name: `${name} TRV`, excluded: false }],
     mode: "auto",
     base_mode: "auto",
     manual_temperature: 21,
@@ -129,6 +130,10 @@ const snapshot = {
     room(de ? "Wohnzimmer" : "Living room", "mdi:sofa", "ground", {
       hvac_action: "heating",
       current_temperature: 20.2,
+      thermostats: [
+        { entity_id: "climate.trv1", name: "TRV left", excluded: false },
+        { entity_id: "climate.trv1b", name: "TRV right", excluded: false },
+      ],
       batteries: [
         { entity_id: "climate.trv1", device_id: "dev1", name: "TRV left", level: 86, low: false },
         { entity_id: "climate.trv1b", device_id: "dev1b", name: "TRV right", level: 62, low: false },
@@ -136,6 +141,10 @@ const snapshot = {
     }),
     room(de ? "Küche" : "Kitchen", "mdi:silverware-fork-knife", "ground", { current_temperature: 21.1 }),
     room(de ? "Büro" : "Office", "mdi:desk", "ground", {
+      thermostats: [
+        { entity_id: "climate.trv3", name: de ? "Heizkörper links" : "Radiator left", excluded: false },
+        { entity_id: "climate.trv3b", name: de ? "Heizkörper rechts" : "Radiator right", excluded: false },
+      ],
       schedules: [office, { id: "g_standard", ...G }],
       hvac_action: "heating",
       current_temperature: 19.4,
@@ -239,6 +248,7 @@ const hass = {
     const type = msg.type.replace("bestthermostat/", "");
     if (type === "room/temperature") Object.assign(r, { target_temperature: msg.temperature, target_source: r.mode === "heat" ? "manual" : "hand", target_variable: null, hand_until: iso(3) });
     if (type === "room/hand_change") r.hand_change = msg.hand_change;
+    if (type === "room/exclude") r.thermostats.find((x) => x.entity_id === msg.trv).excluded = msg.excluded;
     if (type === "schedule/rename" && r) r.schedules.find((s) => s.id === msg.schedule_id).name = msg.name;
     if (type === "schedule/delete" && r) r.schedules = r.schedules.filter((s) => s.id !== msg.schedule_id);
     if (type === "room/mode") Object.assign(r, { mode: msg.mode, base_mode: msg.mode, target_source: { auto: "schedule", heat: "manual", off: "off" }[msg.mode] });

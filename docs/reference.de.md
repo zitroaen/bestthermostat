@@ -46,6 +46,8 @@ Die Entity-IDs hängen von der Sprache ab, in der der Raum angelegt wurde.
   alle Thermostate. Mit *Raum auf Manuell schalten* wird der Raum mit seinem aktuellen
   Ziel manuell, nur das geänderte Thermostat behält den neuen Wert. Die
   Prioritätsansicht der Raumkarte zeigt solche Abweichungen.
+- Ausgenommene Thermostate (nur über *Konfigurieren* oder in der Karte): diese Heizkörper
+  bleiben aus, siehe [Thermostate ausnehmen](#thermostate-ausnehmen)
 - Thermostate verstecken (an/aus): blendet die einzelnen TRV-Entitäten in Dashboards und
   bei Sprachassistenten aus, das Raumthermostat ersetzt sie. Von dir selbst versteckte
   Entitäten bleiben unberührt. Beim Ausschalten der Option, beim Entfernen eines TRVs aus
@@ -84,6 +86,23 @@ in % oder „Batterie schwach“-Sensor am selben Gerät). Die Raumkarte zeigt o
 ein kleines Batteriesymbol mit dem Stand bzw. den Ständen (unter 20 % rot); antippen zeigt
 jedes Thermostat – jeder Eintrag führt direkt zum Gerät in Home Assistant. Die Übersicht
 markiert Räume mit schwacher Batterie. Option `show_battery`.
+
+## Thermostate ausnehmen
+
+In einem Raum mit mehreren Heizkörpern lassen sich einzelne abschalten, z. B. solange der
+Christbaum davor steht: Zeile *Thermostate* in der Raumkarte oder *Konfigurieren* am Raum.
+Ein ausgenommenes Thermostat
+
+- bleibt auf der Frostschutztemperatur des Raums, egal welcher Zeitplan, Modus, Zeitraum
+  oder globale Override gerade gilt,
+- wird zurückgestellt, wenn es jemand von Hand verstellt; der Raum ändert sich dadurch
+  nicht,
+- zählt nicht für die angezeigte Temperatur und den Heizstatus des Raums (außer alle
+  Thermostate sind ausgenommen oder die übrigen nicht verfügbar).
+
+Die Ausnahme gilt, bis du sie wieder aufhebst; dann bekommt das Thermostat das aktuelle
+Raumziel. Das Raumthermostat nennt ausgenommene Thermostate im Attribut `trvs_excluded`.
+Die Zeile erscheint nur in Räumen mit mehreren Thermostaten. Option `show_thermostats`.
 
 ## Thermostate, die nicht folgen
 
@@ -281,6 +300,7 @@ show_editor: true
 show_periods: true    # aktive/geplante Zeiträume und Button „Zeitraum planen“
 show_priorities: true   # Zeile, welche Prioritäts-Ebene gerade bestimmt (aufklappbar)
 show_hand_change: true  # Zeile „Am Thermostat“: Manuell / Bis Wechsel / Ignorieren
+show_thermostats: true  # Zeile „Thermostate“: einzelne ausnehmen
 show_battery: true      # Batteriesymbol oben rechts (automatisch ermittelt, < 20 % rot)
 ```
 
@@ -301,6 +321,7 @@ room:                  # gilt für alle Räume – dieselben Optionen wie die Ra
   show_periods: true
   show_priorities: true
   show_hand_change: true
+  show_thermostats: true
   show_battery: true
   show_editor: true
   compact: false

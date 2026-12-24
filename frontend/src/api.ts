@@ -89,6 +89,8 @@ export interface RoomData {
   name: string;
   climate_entity_id: string | null;
   trvs: string[];
+  /** Thermostats of the room; excluded ones stay at frost protection. */
+  thermostats?: { entity_id: string; name: string; excluded: boolean }[];
   mode: "auto" | "heat" | "off";
   manual_temperature: number;
   frost_temperature: number;
